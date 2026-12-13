@@ -27,11 +27,6 @@ struct GlucosePage: View {
                 }
             }
             .toolbar {
-                if !isLuminanceReduced {
-                    ToolbarItem(placement: .topBarLeading) {
-                        RefreshButton()
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     age(now: context.date)
                 }
@@ -64,7 +59,7 @@ struct GlucosePage: View {
                     }
                     // Clear of the battery and reservoir on the left, and evenly on the right, so the BG stays centered.
                     .padding(.horizontal, 44)
-                    // The phone's battery and the pump's reservoir, under the refresh button, level with the BG.
+                    // The phone's battery and the pump's reservoir, level with the BG.
                     .frame(maxWidth: .infinity)
                     .overlay(alignment: .leading) {
                         if !isLuminanceReduced {
@@ -290,26 +285,6 @@ private struct DeviceStatus: View {
         case ..<88: return "battery.75percent"
         default: return "battery.100percent"
         }
-    }
-}
-
-/// Fetches the latest data now: through the phone when it's in reach, otherwise straight from
-/// Nightscout or Dexcom. A spinner takes the icon's place while the fetch is under way.
-struct RefreshButton: View {
-    @EnvironmentObject private var session: WatchSession
-
-    var body: some View {
-        Button {
-            Task { await session.refreshNow() }
-        } label: {
-            if session.isRefreshing {
-                ProgressView()
-            } else {
-                Image(systemName: "arrow.triangle.2.circlepath")
-            }
-        }
-        .disabled(session.isRefreshing)
-        .accessibilityLabel(session.isRefreshing ? "Refreshing" : "Refresh")
     }
 }
 
