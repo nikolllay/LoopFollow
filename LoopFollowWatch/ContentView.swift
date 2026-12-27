@@ -38,22 +38,41 @@ final class WatchNavigator: ObservableObject {
     }
 }
 
+/// The pages of the main vertical tab view.
+enum WatchPage: Hashable {
+    case glucose
+    case chart
+    case treatments
+    case snooze
+    case stats
+    case info
+}
+
 struct ContentView: View {
     @EnvironmentObject private var session: WatchSession
     @StateObject private var navigator = WatchNavigator()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var page = WatchPage.glucose
 
     var body: some View {
         NavigationStack(path: $navigator.path) {
             if let state = session.state {
-                TabView {
+                TabView(selection: $page) {
                     GlucosePage(state: state)
+                        .tag(WatchPage.glucose)
                     ChartPage(state: state)
-                    TreatmentsPage(unit: state.snapshot?.unit ?? .mgdl)
+                        .tag(WatchPage.chart)
+                    // Loads from Nightscout only while it is the page on screen.
+                    TreatmentsPage(unit: state.snapshot?.unit ?? .mgdl, isVisible: page == .treatments && scenePhase == .active)
+                        .tag(WatchPage.treatments)
                     SnoozePage(state: state)
+                        .tag(WatchPage.snooze)
                     if let stats = state.stats {
                         StatsPage(state: state, stats: stats)
+                            .tag(WatchPage.stats)
                     }
                     InfoPage(state: state)
+                        .tag(WatchPage.info)
                 }
                 .tabViewStyle(.verticalPage)
                 .navigationDestination(for: WatchRoute.self) { route in

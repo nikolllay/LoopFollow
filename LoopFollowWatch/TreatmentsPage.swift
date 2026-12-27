@@ -76,6 +76,8 @@ final class TreatmentsLoader: ObservableObject {
 /// Treatments screen. It opens on the insulin given: boluses, SMBs and automatic boluses.
 struct TreatmentsPage: View {
     let unit: GlucoseSnapshot.Unit
+    /// Whether this is the page on screen; it loads only then.
+    let isVisible: Bool
 
     @StateObject private var loader = TreatmentsLoader()
     @State private var filter = Filter.insulin
@@ -179,7 +181,9 @@ struct TreatmentsPage: View {
         }
         .navigationTitle("Treatments")
         .refreshable { await loader.refresh(unit: unit) }
-        .onAppear { loader.refreshIfStale(unit: unit) }
+        .onChange(of: isVisible, initial: true) { _, visible in
+            if visible { loader.refreshIfStale(unit: unit) }
+        }
     }
 
     private static func dayTitle(_ day: Date) -> String {
