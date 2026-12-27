@@ -64,7 +64,6 @@ struct GlucosePage: View {
                     .overlay(alignment: .leading) {
                         if !isLuminanceReduced {
                             DeviceStatus(snapshot: snapshot)
-                                .offset(y: 8)
                         }
                     }
                 Text(WatchFormat.delta(snapshot.delta, unit: snapshot.unit))
@@ -246,22 +245,32 @@ struct Sparkline: View {
     }
 }
 
-/// The phone's battery, then the pump's reservoir, in small text colored like the delta: the battery red under 20 %,
-/// with a green bolt in place of the battery while it charges, as on the phone.
+/// The phone's battery over the pump's reservoir, in small text colored like the delta: icons in one column and
+/// values in the next, so the two rows line up. The battery is red under 20 %, with a green bolt in place of the
+/// battery while it charges, as on the phone.
 private struct DeviceStatus: View {
     let snapshot: GlucoseSnapshot
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        Grid(alignment: .leading, horizontalSpacing: 3, verticalSpacing: 4) {
             if let battery = snapshot.battery {
-                (batteryIcon(battery) + Text(" \(Int(battery.rounded()))%"))
-                    .foregroundStyle(battery < 20 ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                    .accessibilityLabel("Phone battery \(Int(battery.rounded())) percent\(snapshot.batteryIsCharging == true ? ", charging" : "")")
+                GridRow {
+                    batteryIcon(battery)
+                        .gridColumnAlignment(.center)
+                        .accessibilityHidden(true)
+                    Text("\(Int(battery.rounded()))%")
+                        .accessibilityLabel("Phone battery \(Int(battery.rounded())) percent\(snapshot.batteryIsCharging == true ? ", charging" : "")")
+                }
+                .foregroundStyle(battery < 20 ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
             }
             if let reservoir = snapshot.pumpReservoirU {
-                Text("\(Int(reservoir.rounded()))U")
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Reservoir \(Int(reservoir.rounded())) units")
+                GridRow {
+                    Image(systemName: "drop.fill")
+                        .accessibilityHidden(true)
+                    Text("\(Int(reservoir.rounded()))U")
+                        .accessibilityLabel("Reservoir \(Int(reservoir.rounded())) units")
+                }
+                .foregroundStyle(.secondary)
             }
         }
         .font(.caption2)

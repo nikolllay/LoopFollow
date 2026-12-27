@@ -60,7 +60,7 @@ enum StandaloneFetcher {
         return build(glucose: glucose, status: status.map { DeviceStatusSummary.parse($0, showsCone: base?.cone.isEmpty == false) }, treatments: treatmentList, base: base, now: now)
     }
 
-    private static func get(_ credentials: WatchCredentials, _ path: String, _ parameters: [String: String]) async throws -> Data {
+    static func get(_ credentials: WatchCredentials, _ path: String, _ parameters: [String: String]) async throws -> Data {
         var components = URLComponents(string: credentials.nightscoutURL)
         components?.path = path
         var items = parameters.map { URLQueryItem(name: $0.key, value: $0.value) }
