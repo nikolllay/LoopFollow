@@ -6,6 +6,8 @@ import SwiftUI
 /// Screens pushed on the main navigation stack.
 enum WatchRoute: Hashable {
     case chartScrub
+    /// The full treatments list, opened from its page.
+    case treatmentHistory
     case treatments
     case meal
     case bolus
@@ -51,6 +53,7 @@ enum WatchPage: Hashable {
 struct ContentView: View {
     @EnvironmentObject private var session: WatchSession
     @StateObject private var navigator = WatchNavigator()
+    @StateObject private var treatments = TreatmentsLoader()
     @Environment(\.scenePhase) private var scenePhase
     @State private var page = WatchPage.glucose
 
@@ -63,7 +66,7 @@ struct ContentView: View {
                     ChartPage(state: state)
                         .tag(WatchPage.chart)
                     // Loads from Nightscout only while it is the page on screen.
-                    TreatmentsPage(unit: state.snapshot?.unit ?? .mgdl, isVisible: page == .treatments && scenePhase == .active)
+                    TreatmentsPage(loader: treatments, unit: state.snapshot?.unit ?? .mgdl, isVisible: page == .treatments && scenePhase == .active)
                         .tag(WatchPage.treatments)
                     SnoozePage(state: state)
                         .tag(WatchPage.snooze)
@@ -89,9 +92,11 @@ struct ContentView: View {
     private func destination(_ route: WatchRoute, state: WatchState) -> some View {
         if route == .chartScrub {
             ChartScrubView(state: state)
+        } else if route == .treatmentHistory {
+            TreatmentHistoryView(loader: treatments, unit: state.snapshot?.unit ?? .mgdl)
         } else if let remote = state.remote {
             switch route {
-            case .chartScrub:
+            case .chartScrub, .treatmentHistory:
                 EmptyView()
             case .treatments:
                 TreatmentMenuView()

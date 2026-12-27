@@ -72,14 +72,103 @@ final class TreatmentsLoader: ObservableObject {
     }
 }
 
-/// The treatments from Nightscout, newest first and grouped by day, like the phone's
-/// Treatments screen. It opens on the insulin given: boluses, SMBs and automatic boluses.
+/// The latest insulin given, boluses and temp basals alike, as many rows as fit the screen, so the page never scrolls and the
+/// Digital Crown goes straight on to the next page. Tap it to open the full list.
 struct TreatmentsPage: View {
+    @ObservedObject var loader: TreatmentsLoader
     let unit: GlucoseSnapshot.Unit
     /// Whether this is the page on screen; it loads only then.
     let isVisible: Bool
 
-    @StateObject private var loader = TreatmentsLoader()
+    @EnvironmentObject private var navigator: WatchNavigator
+
+    private var insulin: [WatchTreatmentEntry] {
+        loader.entries.filter { TreatmentHistoryView.Filter.insulin.includes($0.kind) }
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if loader.entries.isEmpty, loader.isLoading {
+                ProgressView()
+            } else if loader.entries.isEmpty, let error = loader.error {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else if insulin.isEmpty {
+                Text("No recent insulin")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                // As many of the latest rows as the screen holds.
+                ViewThatFits(in: .vertical) {
+                    ForEach([7, 6, 5, 4, 3, 2, 1], id: \.self) { count in
+                        rows(count)
+                    }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                Text("Tap for all treatments")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Keeps the times clear of the page indicator.
+        .padding(.trailing, 10)
+        .contentShape(Rectangle())
+        .onTapGesture { navigator.push(.treatmentHistory) }
+        .accessibilityAddTraits(.isButton)
+        .navigationTitle("Insulin")
+        .onChange(of: isVisible, initial: true) { _, visible in
+            if visible { loader.refreshIfStale(unit: unit) }
+        }
+    }
+
+    private func rows(_ count: Int) -> some View {
+        VStack(spacing: 3) {
+            ForEach(insulin.prefix(count)) { entry in
+                HStack(spacing: 6) {
+                    Text(entry.title)
+                        .font(.body.weight(.semibold))
+                    Text(Self.shortKind(entry))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text(Self.time(entry))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    /// The kind in a word, so the amount and time keep their room.
+    private static func shortKind(_ entry: WatchTreatmentEntry) -> String {
+        switch entry.kind {
+        case .tempBasal: "Basal"
+        case .automaticBolus: "Auto"
+        default: entry.subtitle
+        }
+    }
+
+    /// The time alone for today; with the weekday before for older rows.
+    private static func time(_ entry: WatchTreatmentEntry) -> String {
+        let date = Date(timeIntervalSince1970: entry.date)
+        let time = date.formatted(date: .omitted, time: .shortened)
+        return Calendar.current.isDateInToday(date) ? time : "\(date.formatted(.dateTime.weekday(.abbreviated))) \(time)"
+    }
+}
+
+/// The treatments from Nightscout, newest first and grouped by day, like the phone's
+/// Treatments screen. It opens on the insulin given: boluses, SMBs, automatic boluses and temp basals.
+struct TreatmentHistoryView: View {
+    @ObservedObject var loader: TreatmentsLoader
+    let unit: GlucoseSnapshot.Unit
+
     @State private var filter = Filter.insulin
 
     /// In the order the "Show" picker lists them.
@@ -104,7 +193,7 @@ struct TreatmentsPage: View {
 
         func includes(_ kind: WatchTreatmentEntry.Kind) -> Bool {
             switch self {
-            case .insulin: kind == .bolus || kind == .smb || kind == .automaticBolus
+            case .insulin: kind == .bolus || kind == .smb || kind == .automaticBolus || kind == .tempBasal
             case .automatic: kind == .smb || kind == .automaticBolus
             case .bolus: kind == .bolus
             case .carbs: kind == .carbs
@@ -181,9 +270,7 @@ struct TreatmentsPage: View {
         }
         .navigationTitle("Treatments")
         .refreshable { await loader.refresh(unit: unit) }
-        .onChange(of: isVisible, initial: true) { _, visible in
-            if visible { loader.refreshIfStale(unit: unit) }
-        }
+        .onAppear { loader.refreshIfStale(unit: unit) }
     }
 
     private static func dayTitle(_ day: Date) -> String {
