@@ -67,7 +67,7 @@ final class WatchSession: NSObject, ObservableObject {
 
     /// With the phone asleep in LF Hub mode nothing announces a new reading, so the watch looks for it
     /// this long after the one it shows: a reading comes every 5 minutes and takes a moment to reach the source.
-    private static let readingDueAfter: TimeInterval = 5 * 60 + 8
+    private static let readingDueAfter: TimeInterval = 5 * 60 + 10
     /// How often it looks again while the due reading has not come…
     private static let dueRetryInterval: TimeInterval = 15
     /// …until the shown reading is this old; after that it is back to once a minute.
