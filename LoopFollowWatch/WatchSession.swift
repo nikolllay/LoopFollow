@@ -378,8 +378,28 @@ final class WatchSession: NSObject, ObservableObject {
     }
 
     private func applyFromPhone(_ data: Data) {
-        guard let incoming = WatchState.decode(data), incoming.builtAt > lastPhoneBuiltAt else { return }
-        lastPhoneBuiltAt = incoming.builtAt
+        guard var incoming = WatchState.decode(data), incoming.builtAt > lastPhoneBuiltAt else { return }
+        // A phone asleep in LF Hub mode, or one that cannot fetch, answers with the readings it last had.
+        // When the watch has fetched a newer reading itself, that reading stays: only what the phone alone
+        // knows (info rows, statistics, presets, alarm, settings) is taken, and the phone does not count as
+        // up to date, so the watch goes on fetching.
+        if let shown = state, let shownAt = shown.snapshot?.updatedAt,
+           (incoming.snapshot?.updatedAt ?? .distantPast) < shownAt.addingTimeInterval(-1)
+        {
+            incoming.builtAt = shown.builtAt
+            incoming.source = shown.source
+            incoming.snapshot = shown.snapshot
+            incoming.readings = shown.readings
+            incoming.predictions = shown.predictions
+            incoming.cone = shown.cone
+            incoming.boluses = shown.boluses
+            incoming.carbs = shown.carbs
+            incoming.remote?.recommendedBolus = shown.remote?.recommendedBolus
+            incoming.remote?.recommendedBolusAt = shown.remote?.recommendedBolusAt
+            LogManager.shared.log(category: .general, message: "Phone state has an older reading than the watch; kept the watch's")
+        } else {
+            lastPhoneBuiltAt = incoming.builtAt
+        }
         store(incoming)
     }
 
