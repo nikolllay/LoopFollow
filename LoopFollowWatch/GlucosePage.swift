@@ -86,9 +86,34 @@ struct GlucosePage: View {
     /// Age of the reading, counting up every second from 0:00, so a missed reading shows as
     /// 6:34, 6:35…: green, yellow once the next reading is due, red once the reading is stale.
     /// With a marker while the watch fetches on its own or cannot reach the phone.
-    @ViewBuilder
+    /// Tap it to fetch the latest data now: through the phone when it's in reach, otherwise straight
+    /// from Nightscout or Dexcom. A spinner takes the counter's place while the fetch is under way.
     private func age(now: Date) -> some View {
+        Button {
+            Task { await session.refreshNow() }
+        } label: {
+            if session.isRefreshing {
+                ProgressView()
+            } else {
+                ageLabel(now: now)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(session.isRefreshing)
+        .allowsHitTesting(!isLuminanceReduced)
+        .accessibilityHint("Refreshes the data")
+    }
+
+    @ViewBuilder
+    private func ageLabel(now: Date) -> some View {
         HStack(spacing: 2) {
+            // Shows that the counter can be tapped to refresh.
+            if !isLuminanceReduced {
+                Image(systemName: "arrow.clockwise")
+                    .imageScale(.small)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
             if state.source == .watch {
                 Image(systemName: "applewatch.radiowaves.left.and.right")
                     .foregroundStyle(.blue)
