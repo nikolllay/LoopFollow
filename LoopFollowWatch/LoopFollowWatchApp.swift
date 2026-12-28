@@ -20,10 +20,11 @@ struct LoopFollowWatchApp: App {
                     guard scenePhase == .active else { return }
                     session.requestState()
                     session.scheduleBackgroundRefresh()
-                    // While open, check every minute whether the watch has to fetch on its own.
+                    // While open, check every minute whether the watch has to fetch on its own; in LF Hub mode,
+                    // when the next reading is due.
                     while !Task.isCancelled {
                         await session.refreshIfNeeded()
-                        try? await Task.sleep(nanoseconds: 60_000_000_000)
+                        try? await Task.sleep(nanoseconds: UInt64(session.nextRefreshDelay * 1_000_000_000))
                     }
                 }
         }

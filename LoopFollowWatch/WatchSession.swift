@@ -65,9 +65,36 @@ final class WatchSession: NSObject, ObservableObject {
         }, errorHandler: nil)
     }
 
+    /// With the phone asleep in LF Hub mode nothing announces a new reading, so the watch looks for it
+    /// this long after the one it shows: a reading comes every 5 minutes and takes a moment to reach the source.
+    private static let readingDueAfter: TimeInterval = 5 * 60 + 8
+    /// How often it looks again while the due reading has not come…
+    private static let dueRetryInterval: TimeInterval = 15
+    /// …until the shown reading is this old; after that it is back to once a minute.
+    private static let dueRetryUntil: TimeInterval = 7 * 60
+
+    /// True in LF Hub mode, where the phone sleeps and the watch times its own fetches to the readings.
+    private var pollsForDueReading: Bool {
+        credentials?.phoneSleeps == true && credentials?.hasDataSource == true
+    }
+
+    /// How long the open app waits before it calls `refreshIfNeeded` again.
+    var nextRefreshDelay: TimeInterval {
+        guard pollsForDueReading, let shown = state?.snapshot?.updatedAt else { return Self.standaloneInterval }
+        let age = Date().timeIntervalSince(shown)
+        if age < Self.readingDueAfter {
+            return min(Self.standaloneInterval, max(1, Self.readingDueAfter - age))
+        }
+        return age < Self.dueRetryUntil ? Self.dueRetryInterval : Self.standaloneInterval
+    }
+
     /// Fetches from Nightscout or Dexcom when the phone's data is stale and the phone does not answer
     /// or sleeps in LoopFollow Hub mode.
     func refreshIfNeeded() async {
+        if pollsForDueReading {
+            await refreshWhenReadingDue()
+            return
+        }
         guard !isPhoneDataFresh else { return }
         if credentials?.phoneSleeps != true, session.activationState == .activated, session.isReachable {
             requestState()
@@ -80,6 +107,21 @@ final class WatchSession: NSObject, ObservableObject {
         }
         guard Date().timeIntervalSince(lastStandaloneAttempt) >= Self.standaloneInterval else { return }
         guard let fetched = await fetchStandalone(credentials), !isPhoneDataFresh else { return }
+        store(fetched)
+    }
+
+    /// LF Hub mode: fetches once the next reading is due, and again every few seconds until it has come.
+    private func refreshWhenReadingDue() async {
+        guard let credentials else { return }
+        let shown = state?.snapshot?.updatedAt
+        let age = shown.map { Date().timeIntervalSince($0) } ?? .infinity
+        guard age >= Self.readingDueAfter else { return }
+        // A little under the retry interval, so a timer that fires slightly early still fetches.
+        let minimumGap = age < Self.dueRetryUntil ? Self.dueRetryInterval - 5 : Self.standaloneInterval
+        guard Date().timeIntervalSince(lastStandaloneAttempt) >= minimumGap else { return }
+        guard let fetched = await fetchStandalone(credentials) else { return }
+        // While the phone's state is recent, only a newer reading replaces it.
+        if isPhoneDataFresh, let shown, (fetched.snapshot?.updatedAt ?? .distantPast) <= shown { return }
         store(fetched)
     }
 
