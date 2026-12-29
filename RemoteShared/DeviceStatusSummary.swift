@@ -10,6 +10,11 @@ struct DeviceStatusSummary: Equatable {
     var iob: Double?
     var cob: Double?
     var recommendedBolus: Double?
+    /// The uploader phone's battery in percent, and whether it is charging.
+    var battery: Double?
+    var batteryIsCharging: Bool?
+    /// Units left in the pump, when the record gives a number.
+    var reservoirU: Double?
     var predictions: [WatchPredictionLine] = []
     var cone: [WatchConePoint] = []
 
@@ -37,6 +42,11 @@ struct DeviceStatusSummary: Equatable {
     /// Reads a devicestatus record the way the phone does: `loop` for Loop, `openaps` for Trio.
     static func parse(_ status: [String: Any], showsCone: Bool) -> DeviceStatusSummary {
         var result = DeviceStatusSummary()
+        if let uploader = status["uploader"] as? [String: Any] {
+            result.battery = (uploader["battery"] as? NSNumber)?.doubleValue
+            result.batteryIsCharging = uploader["isCharging"] as? Bool
+        }
+        result.reservoirU = ((status["pump"] as? [String: Any])?["reservoir"] as? NSNumber)?.doubleValue
         if let loop = status["loop"] as? [String: Any] {
             result.loopAt = date(loop["timestamp"])
             result.iob = (loop["iob"] as? [String: Any])?["iob"] as? Double

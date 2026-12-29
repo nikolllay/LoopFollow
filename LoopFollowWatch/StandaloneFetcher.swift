@@ -125,6 +125,11 @@ enum StandaloneFetcher {
                 override: active.override,
                 tempTargetMgdl: active.tempTargetMgdl,
                 recBolus: recommendedBolus,
+                // From the record when it has them; otherwise what the phone last sent, so they don't
+                // vanish from the glucose page while the watch fetches on its own.
+                battery: status?.battery ?? base?.snapshot?.battery,
+                batteryIsCharging: status?.battery != nil ? status?.batteryIsCharging : base?.snapshot?.batteryIsCharging,
+                pumpReservoirU: status?.reservoirU ?? base?.snapshot?.pumpReservoirU,
                 unit: base?.snapshot?.unit ?? .mgdl,
                 isNotLooping: loopAge.map { $0 >= 15 * 60 } ?? false
             )

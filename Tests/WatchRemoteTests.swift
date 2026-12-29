@@ -120,6 +120,23 @@ struct WatchRemoteTests {
         #expect(cone.cone.map(\.high) == [141, 150])
     }
 
+    @Test("Uploader battery and pump reservoir are read from the devicestatus record")
+    func parsesBatteryAndReservoir() {
+        let status: [String: Any] = [
+            "uploader": ["battery": 80, "isCharging": true],
+            "pump": ["reservoir": 92.5],
+        ]
+        let summary = DeviceStatusSummary.parse(status, showsCone: false)
+        #expect(summary.battery == 80)
+        #expect(summary.batteryIsCharging == true)
+        #expect(summary.reservoirU == 92.5)
+
+        // A pump that gives no number, such as one above its reporting limit, leaves the reservoir unset.
+        let empty = DeviceStatusSummary.parse(["pump": ["clock": "2026-10-19T08:00:00Z"]], showsCone: false)
+        #expect(empty.battery == nil)
+        #expect(empty.reservoirU == nil)
+    }
+
     // MARK: - Loop override payload
 
     @Test("Loop override payload carries name, duration and return info")
